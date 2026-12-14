@@ -1,0 +1,66 @@
+{
+  "schema_version": 3,
+  "problem": "verified-ethereum",
+  "kind": "lemma",
+  "title": "EIP-8141: a static call that approves payment changes the state only by that one approval (payer, sender nonce, nonce manager)",
+  "research_direction": "EthLib EIP-8141 conformance: what a static message can change when its frame may approve payment (upstream processMessage_static excludes it).",
+  "claim": "Over ethereum/EthLib @ 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c (no definitions in the statement, standard axioms only), selected theorem Contribution.static_message_payment: from Paris (so at Hegota, where APPROVE exists), under every lawful gas meter, for every static call message (upstream StaticMessage) and every successful processMessage run of it, with no NoPayment hypothesis: (1) step rule: every successful step of a static frame is a static step or static child (upstream StaticTouchResult) or a successful APPROVE; (2) APPROVE rule: every successful APPROVE keeps the state up to reads and keeps a payer that is set, or is exactly one approval with payment: no payer before, a payer after, and the new state is attemptApproval applied to the state before; (3) run invariant: the run keeps the block and every code hash, keeps the state up to reads when it fails, and either keeps the state up to reads (and a set payer), or there was no payer before and there is one after and the end state equals, up to reads, the result of one successful attemptApproval with payment (no payer to a payer) of the transaction's frame, applied to a state equal to the start state up to reads; (4) frame: outside the payer (the frame's resolved target), the sender and NONCE_MANAGER, every account, storage slot and transient slot ends as it started, and with no frame transaction outside no address.",
+  "novelty": "New: upstream processMessage_static, processMessage_touchesOnly_static and staticStep_approveStep_of_hegota all assume NoPayment (the frame may not approve payment), and their docstrings note that an APPROVE with payment writes the state even in a static VERIFY frame; nothing upstream or in a record on verified-ethereum or pq-evm-blueprints says what such a static call can then change. The new proof work is (a) a step classification of static frames that isolates APPROVE without the NoPayment hypothesis; (b) an APPROVE rule that splits every successful APPROVE into keeps-state-and-payer or one payment approval; (c) a new frame relation, static up to reads or one approval with payment, closed under composition because a second payment approval needs no payer while the first leaves one, carried through nested calls (incorporateChild passes the child's approval context only on success, and rollbackOnError restores the state on failure) by processMessage_rel_byKind; (d) the write set of an approval, payer plus sender plus nonce manager, from attemptApproval and consumeNonceSet. Related: #587 (pq-evm, merged) shows APPROVE dispatch is local to the frame's resolved target; VE #264 (open) is about atomic batches with no VERIFY frames; VE #215 (open) is a toy opcode model of VERIFY non-interference, not EthLib's interpreter.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-7997.md#specification",
+      "relationship": "States the behaviour that this result refutes, and fixes the runtime code that is run here."
+    },
+    {
+      "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-8141.md#gas-accounting",
+      "relationship": "Names the EIP-7997 factory as the typical target of deploy frames, and consumes the entire execution-gas pool of a frame that halts exceptionally. Used only for the stated consequence, not in the proof."
+    },
+    {
+      "reference": "MuncleUscles/pq-evm-blueprints#1196, #1005, #745 (open)",
+      "relationship": "Characterize CREATE and CREATE2 themselves. This result halts before the factory reaches CREATE2 and does not use them."
+    },
+    {
+      "reference": "ethereum/EthLib pq @ 7e6e4b9152463e04e21d1597bcfcd17cd3ca823c: Execution/Evm, Execution/Proofs/Evm/Interpreter.lean, Execution/Proofs/Evm/Logic",
+      "relationship": "Definitions of the interpreter, the gas meters and the instructions, and the upstream lemmas named under novelty."
+    }
+  ],
+  "provenance": {
+    "mode": "formalization",
+    "sources": [
+      {
+        "reference": "https://github.com/ethereum/EIPs/blob/75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0/EIPS/eip-7997.md",
+        "title": "EIP-7997: Deterministic Factory Contract",
+        "relationship": "Specification of the runtime code and of the sentence on short input.",
+        "priority_evidence": "The EIP and its bytecode predate this work; only the counterexample and its machine-checked proof are claimed.",
+        "authors": [
+          "Francisco Giordano",
+          "Toni Wahrstätter",
+          "Nick Johnson",
+          "Jochem Brouwer"
+        ]
+      },
+      {
+        "reference": "https://github.com/ethereum/EthLib/tree/7e6e4b9152463e04e21d1597bcfcd17cd3ca823c",
+        "title": "ethereum/EthLib pq branch at 7e6e4b91",
+        "relationship": "Pinned library of definitions and reused lemmas.",
+        "priority_evidence": "The definitions and upstream lemmas are credited to the EthLib contributors.",
+        "authors": [
+          "ethereum/EthLib contributors"
+        ]
+      }
+    ],
+    "discovery_basis": "Scanned EthLib proofs that hold only before Hegota or under NoPayment for twins without that hypothesis; processMessage_static's own docstring says APPROVE with payment writes the state in a static VERIFY frame. Searched PR titles and bodies on verified-ethereum and pq-evm-blueprints for static, APPROVE, payer, processMessage_static and VERIFY frame; found only the PRs named under novelty."
+  },
+  "evidence": {
+    "kind": "formal",
+    "artifact_path": "research/artifacts/eip8141-static-message-payment-approval.json",
+    "reproduce": "Run pnp check research/submissions/eip8141-static-message-payment-approval.json --lean against the pinned v7 image."
+  },
+  "dependencies": [],
+  "limitations": "The approval in the run-invariant case is applied to a state equal to the start state up to the records of reads, not to the start state itself, since the tracker may hold more reads by then. The statement says one approval with payment holds, not which nested frame ran it. Successful runs only: a run that aborts the whole execution is not covered. The frame conjunct lists the three addresses an approval can write; it does not pin the new balance, nonce or slots, which the attemptApproval conjunct gives exactly.",
+  "attribution": {
+    "wallet": "0x278A3c5bBe08A2b1CBd37dF53Ad2EF7CbE2D1203",
+    "contributions": "DaveDave-infosec with an AI research agent (Claude Code) found the statement and wrote and kernel-checked this proof against the pinned v7 image. Definitions and the upstream lemmas are by the ethereum/EthLib contributors.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  }
+}
